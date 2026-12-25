@@ -98,6 +98,39 @@ public sealed class JsonFileOrderSinkTests
     }
 
     [Fact]
+    public async Task SaveAsync_Timestamped_ConcurrentSnapshotsWithSameTimestamp_DoNotOverwriteEachOther()
+    {
+        using var directory = new TemporaryDirectory();
+        var sink = new JsonFileOrderSink(new OutputOptions
+        {
+            Directory = directory.Path,
+            Mode = OutputMode.Timestamped,
+        });
+        var buySnapshot = CreateSnapshot();
+        var sellSnapshot = CreateSnapshot() with
+        {
+            Side = P2PSide.Sell,
+            Orders = [CreateSnapshot().Orders[0]],
+        };
+
+        var paths = await Task.WhenAll(
+            sink.SaveAsync(buySnapshot, CancellationToken.None),
+            sink.SaveAsync(sellSnapshot, CancellationToken.None));
+
+        Assert.Equal(2, paths.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(2, Directory.GetFiles(directory.Path, "*.json").Length);
+        var sides = new List<string>();
+        foreach (var path in paths)
+        {
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+            sides.Add(document.RootElement.GetProperty("side").GetString() ?? string.Empty);
+        }
+
+        Assert.Equal(new[] { "0", "1" }, sides.Order(StringComparer.Ordinal).ToArray());
+        Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
+    }
+
+    [Fact]
     public async Task SaveAsync_LatestOnly_RejectsPathInFileName()
     {
         using var directory = new TemporaryDirectory();

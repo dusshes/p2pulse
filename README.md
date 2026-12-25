@@ -26,7 +26,13 @@ docker compose logs --tail 30 worker
 docker compose exec worker ls -l /app/output
 ```
 
-Чтобы забрать JSON-файлы из volume на хост: `docker compose cp worker:/app/output/. .\output\`. На Windows helper [scripts/docker-up.ps1](scripts/docker-up.ps1) сам запускает Docker Desktop, ждёт движок, собирает образы, поднимает стек и печатает логи.
+Чтобы забрать JSON-файлы из volume на хост: `docker compose cp worker:/app/output/. .\output\`. На Windows helper [scripts/docker-up.ps1](scripts/docker-up.ps1) сам запускает Docker Desktop, ждёт движок, собирает образы, поднимает стек и печатает логи:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\docker-up.ps1
+```
+
+`-ExecutionPolicy Bypass` нужен, потому что скрипт не подписан; системная политика PowerShell не меняется.
 
 ### Вариант B — worker на хосте
 
@@ -72,19 +78,8 @@ Get-ChildItem .\output\bybit_usdt_vnd_*.json |
 | Уже установленный локальный PostgreSQL (не P2Pulse) | `5432` | Не используется и не изменяется проектом |
 | PostgreSQL 17 из `docker-compose.yml` | `5433` | Проброс `5433 → 5432`; меняется переменной `POSTGRES_PORT` в `.env` |
 | Worker внутри Compose | `postgres:5432` | Внутренняя сеть Docker, хост-порт не используется |
-| Fallback-кластер P2Pulse без Docker на Windows | `5434` | Создаётся `scripts/local-start.ps1` в `.local/postgres-data` |
 
 Host-запуск worker использует `localhost:5433` из `appsettings.json`. Контейнерный worker получает строку подключения через переменную окружения и ходит в сервис `postgres` по внутреннему порту `5432`. Поэтому проектный PostgreSQL не конфликтует с уже установленным PostgreSQL на `5432`.
-
-Если Docker ещё недоступен, на этой Windows-машине можно поднять постоянный fallback-кластер из установленных бинарников PostgreSQL 18:
-
-```powershell
-.\scripts\local-start.ps1
-Get-Content .local\logs\worker.log -Tail 30 -Wait
-.\scripts\local-stop.ps1
-```
-
-Скрипт инициализирует кластер в `.local/postgres-data` на `127.0.0.1:5434`, собирает worker, запускает его в фоне с переопределённой строкой подключения и пишет логи в `.local/logs`. Это локальный запасной вариант; на VPS используется Compose.
 
 ### Текущая конфигурация и живой Bybit
 
@@ -282,7 +277,7 @@ Bybit отдаёт часть чисел строками, а часть — JSO
 dotnet test P2Pulse.slnx --configuration Release
 ```
 
-21 тест покрывает тело POST-запроса и маппинг живого формата Bybit, ошибки HTTP/API/данных, оба режима `JsonFileOrderSink`, атомарную перезапись и коллизии имён, `CompositeOrderSink`, независимую регистрацию JSON/PostgreSQL sink-ов, привязку реального `appsettings.json`, валидатор конфигурации, джиттер, регистрацию коллектора сканированием, заголовки именованного клиента и параметры `SocketsHttpHandler`. Автоматические тесты не требуют Docker или базы данных; SQL-сценарий PostgreSQL дополнительно проверен на живом PostgreSQL 18.6 (результаты выше).
+22 теста покрывают тело POST-запроса и маппинг живого формата Bybit, ошибки HTTP/API/данных, оба режима `JsonFileOrderSink`, атомарную перезапись, коллизии имён и одновременную публикацию Buy/Sell, `CompositeOrderSink`, независимую регистрацию JSON/PostgreSQL sink-ов, привязку реального `appsettings.json`, валидатор конфигурации, джиттер, регистрацию коллектора сканированием, заголовки именованного клиента и параметры `SocketsHttpHandler`. Автоматические тесты не требуют Docker или базы данных; SQL-сценарий и контейнерный стек дополнительно проверены вживую (результаты выше).
 
 ## Команды создания каркаса
 
