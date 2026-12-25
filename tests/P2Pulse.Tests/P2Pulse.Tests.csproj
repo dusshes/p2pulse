@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\P2Pulse.Collectors\P2Pulse.Collectors.csproj" />
+    <ProjectReference Include="..\..\src\P2Pulse.Core\P2Pulse.Core.csproj" />
+    <ProjectReference Include="..\..\src\P2Pulse.Infrastructure\P2Pulse.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\P2Pulse.Worker\P2Pulse.Worker.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\src\P2Pulse.Worker\appsettings.json" Link="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

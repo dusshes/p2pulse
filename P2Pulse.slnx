@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/P2Pulse.Collectors/P2Pulse.Collectors.csproj" />
+    <Project Path="src/P2Pulse.Core/P2Pulse.Core.csproj" />
+    <Project Path="src/P2Pulse.Infrastructure/P2Pulse.Infrastructure.csproj" />
+    <Project Path="src/P2Pulse.Worker/P2Pulse.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/P2Pulse.Tests/P2Pulse.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,9 @@
+bin/
+obj/
+output/
+.vs/
+.idea/
+TestResults/
+*.user
+*.suo
+*.tmp
