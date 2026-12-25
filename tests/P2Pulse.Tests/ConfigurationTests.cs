@@ -14,7 +14,7 @@ public sealed class ConfigurationTests
             .Build();
         var options = Assert.IsType<P2PulseOptions>(configuration.Get<P2PulseOptions>());
         Assert.Equal(
-            "Host=localhost;Port=5432;Database=p2pulse;Username=p2pulse;Password=p2pulse",
+            "Host=localhost;Port=5433;Database=p2pulse;Username=p2pulse;Password=p2pulse",
             configuration.GetConnectionString("Postgres"));
 
         var exchange = Assert.Single(options.Exchanges);

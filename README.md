@@ -6,19 +6,37 @@
 
 ## Быстрый старт
 
-Нужны .NET SDK 10.0.1xx или новее с поддержкой C# 14, доступ к `api2.bybit.com`, Docker Compose и PostgreSQL (в `docker-compose.yml` используется `postgres:17-alpine`).
+### Вариант A — Docker Compose (рекомендуется; так же на VPS)
+
+Нужны Docker Engine/Desktop с Compose и доступ к `api2.bybit.com`. .NET SDK понадобится только для тестов и запуска без контейнера.
 
 ```powershell
-docker compose up -d postgres
+docker compose up -d --build
 docker compose ps
+docker compose logs -f worker
+```
 
-dotnet --version
+Compose собирает worker из [Dockerfile](Dockerfile), поднимает `postgres:17-alpine`, дожидается healthcheck и только потом запускает worker. Таблица и индексы создаются автоматически. Данные PostgreSQL лежат в volume `p2pulse_postgres_data`, JSON-файлы — в volume `p2pulse_output` (внутри контейнера `/app/output`). Обновление после изменения кода — `docker compose up -d --build`, остановка без удаления данных — `docker compose down`.
+
+Проверка результатов:
+
+```powershell
+docker compose exec postgres psql -U p2pulse -d p2pulse -c "SELECT exchange, token_id, currency_id, side, count(*) FILTER (WHERE is_active) AS active, count(*) AS total, min(price), max(price) FROM active_orders GROUP BY exchange, token_id, currency_id, side ORDER BY side;"
+docker compose logs --tail 30 worker
+docker compose exec worker ls -l /app/output
+```
+
+Чтобы забрать JSON-файлы из volume на хост: `docker compose cp worker:/app/output/. .\output\`. На Windows helper [scripts/docker-up.ps1](scripts/docker-up.ps1) сам запускает Docker Desktop, ждёт движок, собирает образы, поднимает стек и печатает логи.
+
+### Вариант B — worker на хосте
+
+Нужны .NET SDK 10.0.1xx или новее с поддержкой C# 14 и PostgreSQL P2Pulse, доступный на `localhost:5433` (например, `docker compose up -d postgres`; worker в Compose при этом не запускайте, чтобы не было двух опросов).
+
+```powershell
 dotnet restore P2Pulse.slnx
 dotnet build P2Pulse.slnx --configuration Release
 dotnet test P2Pulse.slnx --configuration Release
 ```
-
-Текущий `appsettings.json` включает оба приёмника: `Output.EnableJsonFile = true` и `Output.EnablePostgres = true`. При первом запуске приложение само создаёт таблицу `active_orders` и индексы, поэтому ручной SQL для старта не нужен. Если PostgreSQL пока не нужен, установите `Output.EnablePostgres = false` или временно переопределите `Output__EnablePostgres=false`; JSON-файлы продолжат писаться.
 
 Один цикл опроса и выход:
 
@@ -43,13 +61,30 @@ Get-ChildItem .\output\bybit_usdt_vnd_*.json |
   ForEach-Object { $_.Name; Get-Content $_.FullName -Raw }
 ```
 
-`dotnet run` задаёт рабочей директорией корень репозитория, поэтому `Output.Directory = "output"` указывает на `./output` в корне. При запуске опубликованной DLL из другой директории относительный путь будет отсчитываться от неё.
+`dotnet run` задаёт рабочей директорией корень репозитория, поэтому `Output.Directory = "output"` указывает на `./output` в корне. В контейнере тот же относительный путь соответствует `/app/output` внутри volume.
 
-Проверка PostgreSQL:
+Текущий `appsettings.json` включает оба приёмника: `Output.EnableJsonFile = true` и `Output.EnablePostgres = true`. При первом запуске приложение само создаёт таблицу `active_orders` и индексы, поэтому ручной SQL для старта не нужен. Если PostgreSQL пока не нужен, установите `Output.EnablePostgres = false` или временно переопределите `Output__EnablePostgres=false`; JSON-файлы продолжат писаться.
+
+### Порты PostgreSQL
+
+| Назначение | Адрес на хосте | Примечание |
+| --- | --- | --- |
+| Уже установленный локальный PostgreSQL (не P2Pulse) | `5432` | Не используется и не изменяется проектом |
+| PostgreSQL 17 из `docker-compose.yml` | `5433` | Проброс `5433 → 5432`; меняется переменной `POSTGRES_PORT` в `.env` |
+| Worker внутри Compose | `postgres:5432` | Внутренняя сеть Docker, хост-порт не используется |
+| Fallback-кластер P2Pulse без Docker на Windows | `5434` | Создаётся `scripts/local-start.ps1` в `.local/postgres-data` |
+
+Host-запуск worker использует `localhost:5433` из `appsettings.json`. Контейнерный worker получает строку подключения через переменную окружения и ходит в сервис `postgres` по внутреннему порту `5432`. Поэтому проектный PostgreSQL не конфликтует с уже установленным PostgreSQL на `5432`.
+
+Если Docker ещё недоступен, на этой Windows-машине можно поднять постоянный fallback-кластер из установленных бинарников PostgreSQL 18:
 
 ```powershell
-docker compose exec postgres psql -U p2pulse -d p2pulse -c "SELECT exchange, token_id, currency_id, side, count(*) FILTER (WHERE is_active) AS active, count(*) AS total, min(price), max(price) FROM active_orders GROUP BY exchange, token_id, currency_id, side ORDER BY side;"
+.\scripts\local-start.ps1
+Get-Content .local\logs\worker.log -Tail 30 -Wait
+.\scripts\local-stop.ps1
 ```
+
+Скрипт инициализирует кластер в `.local/postgres-data` на `127.0.0.1:5434`, собирает worker, запускает его в фоне с переопределённой строкой подключения и пишет логи в `.local/logs`. Это локальный запасной вариант; на VPS используется Compose.
 
 ### Текущая конфигурация и живой Bybit
 
@@ -135,7 +170,7 @@ output/                          создаётся приложением, не
 
 `EnableJsonFile` включает `JsonFileOrderSink`, `EnablePostgres` — `PostgresOrderSink`. Если включены оба (как в текущем `appsettings.json`), `IOrderSink` разрешается в `CompositeOrderSink`, который последовательно вызывает JSON-приёмник, затем PostgreSQL. Если включён один флаг, используется только соответствующий sink; если оба выключены, валидатор не даст запустить приложение. При `EnablePostgres = true` без непустой строки `ConnectionStrings:Postgres` запуск завершается ошибкой с понятным сообщением.
 
-Любое значение можно переопределить переменной окружения или аргументом командной строки, например `Exchanges__0__PollingIntervalSeconds=30`, `Output__EnablePostgres=false` или `--Output:Mode Timestamped`. Строка подключения для временного запуска: `ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=p2pulse;Username=p2pulse;Password=p2pulse"`.
+Любое значение можно переопределить переменной окружения или аргументом командной строки, например `Exchanges__0__PollingIntervalSeconds=30`, `Output__EnablePostgres=false` или `--Output:Mode Timestamped`. Строка подключения для host-запуска: `ConnectionStrings__Postgres="Host=localhost;Port=5433;Database=p2pulse;Username=p2pulse;Password=p2pulse"`.
 
 ## PostgreSQL
 
@@ -150,7 +185,9 @@ output/                          создаётся приложением, не
 
 При `Output.EnablePostgres = true` hosted service `PostgresInitializationService` вызывает `PostgresSchemaInitializer` до старта первого опроса или `--once` цикла. Скрипт идемпотентен (`CREATE ... IF NOT EXISTS`), поэтому ручные миграции и `psql` для первого запуска не нужны. Если база недоступна на старте, приложение завершает запуск с ошибкой инициализации — это единственный обязательный шаг перед опросом. При `EnablePostgres = false` ни подключение, ни инициализация не выполняются.
 
-[docker-compose.yml](docker-compose.yml) поднимает `postgres:17-alpine` с базой, пользователем и паролем `p2pulse`, портом `5432` и именованным volume `p2pulse_postgres_data`. Учётные данные в `appsettings.json` и compose предназначены только для локальной разработки; для production задайте свой `ConnectionStrings:Postgres` через секреты или переменную окружения. Если порт `5432` уже занят локальным PostgreSQL, измените проброс порта в compose (например, на `5433:5432`) и `Port` в строке подключения.
+[docker-compose.yml](docker-compose.yml) поднимает два сервиса. `postgres` использует `postgres:17-alpine`, базу/пользователя `p2pulse`, пароль из `POSTGRES_PASSWORD` (по умолчанию `p2pulse`), проброс `${POSTGRES_PORT:-5433}:5432` и volume `p2pulse_postgres_data`. `worker` собирается из [Dockerfile](Dockerfile), стартует только после healthy-статуса PostgreSQL, получает `ConnectionStrings__Postgres` с адресом `postgres:5432` и пишет JSON в volume `p2pulse_output`. Для обоих сервисов включены `restart: unless-stopped` и ротация Docker-логов.
+
+Пример переменных — [.env.example](.env.example). Учётные данные в `appsettings.json` и compose предназначены только для локальной разработки; на VPS смените `POSTGRES_PASSWORD`, не публикуйте порт PostgreSQL наружу без необходимости и задайте секреты через `.env` или окружение. Для стандартного `5432` на хосте установите `POSTGRES_PORT=5432` и при необходимости переопределите `ConnectionStrings__Postgres` для host-запуска.
 
 ### Upsert, деактивация и транзакция
 

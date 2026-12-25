@@ -6,9 +6,9 @@ services:
     environment:
       POSTGRES_DB: p2pulse
       POSTGRES_USER: p2pulse
-      POSTGRES_PASSWORD: p2pulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-p2pulse}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - p2pulse_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -16,6 +16,33 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: p2pulse-worker
+    init: true
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: "Host=postgres;Port=5432;Database=p2pulse;Username=p2pulse;Password=${POSTGRES_PASSWORD:-p2pulse}"
+    volumes:
+      - p2pulse_output:/app/output
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   p2pulse_postgres_data:
+  p2pulse_output:

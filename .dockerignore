@@ -1,0 +1,15 @@
+.git
+.gitignore
+.vs
+.idea
+.local
+logs
+output
+tests
+docs
+**/bin
+**/obj
+TestResults
+*.user
+*.tmp
+.env

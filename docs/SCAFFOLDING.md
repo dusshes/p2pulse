@@ -80,11 +80,11 @@ dotnet add src/P2Pulse.Infrastructure/P2Pulse.Infrastructure.csproj `
 ## 5. Проверка
 
 ```powershell
-docker compose up -d postgres
+docker compose up -d --build
 dotnet restore P2Pulse.slnx
 dotnet build P2Pulse.slnx --configuration Release
 dotnet test P2Pulse.slnx --configuration Release
 dotnet run --project src/P2Pulse.Worker --configuration Release -- --once
 ```
 
-Ожидаемый результат одного запуска — два ответа HTTP 200, два файла `output/bybit_usdt_vnd_<timestamp>.json` (`side`: `"0"` — Buy и `"1"` — Sell), строки `PostgreSQL snapshot ... inserted=10, updated=0, deactivated=0, elapsedMs=...` и двадцать строк в таблице `active_orders` (по 10 на сторону). Таблица и индексы создаются автоматически при старте. Текущая конфигурация использует `Timestamped`, потому что одновременно опрашиваются обе стороны стакана. Без Docker или PostgreSQL временно задайте `Output__EnablePostgres=false` — JSON-приёмник продолжит работать.
+Ожидаемый результат `docker compose up -d --build` — healthy-контейнер PostgreSQL 17 на хосте `5433` (внутри сети `postgres:5432`), собранный worker и двадцать строк в таблице `active_orders` (по 10 на сторону). В `docker compose logs worker` должны появиться строки `PostgreSQL snapshot ... inserted=10, updated=0, deactivated=0, elapsedMs=...`; JSON-файлы лежат в volume `p2pulse_output`. Таблица и индексы создаются автоматически при старте. Текущая конфигурация использует `Timestamped`, потому что одновременно опрашиваются обе стороны стакана. Для host-запуска без Docker используйте fallback-скрипт `scripts/local-start.ps1` (порт `5434`) или временно задайте `Output__EnablePostgres=false`.

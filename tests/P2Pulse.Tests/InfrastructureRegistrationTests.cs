@@ -97,7 +97,7 @@ public sealed class InfrastructureRegistrationTests
         var options = CreateSinkOptions(enableJsonFile: true, enablePostgres: true);
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddP2PulseInfrastructure(options, "Host=localhost;Port=5432;Database=p2pulse;Username=p2pulse;Password=p2pulse;Timeout=2");
+        services.AddP2PulseInfrastructure(options, "Host=localhost;Port=5433;Database=p2pulse;Username=p2pulse;Password=p2pulse;Timeout=2");
         using var provider = services.BuildServiceProvider();
 
         var sink = Assert.IsType<CompositeOrderSink>(provider.GetRequiredService<IOrderSink>());
@@ -114,7 +114,7 @@ public sealed class InfrastructureRegistrationTests
         var options = CreateSinkOptions(enableJsonFile: false, enablePostgres: true);
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddP2PulseInfrastructure(options, "Host=localhost;Port=5432;Database=p2pulse;Username=p2pulse;Password=p2pulse;Timeout=2");
+        services.AddP2PulseInfrastructure(options, "Host=localhost;Port=5433;Database=p2pulse;Username=p2pulse;Password=p2pulse;Timeout=2");
         using var provider = services.BuildServiceProvider();
 
         var sink = provider.GetRequiredService<IOrderSink>();
