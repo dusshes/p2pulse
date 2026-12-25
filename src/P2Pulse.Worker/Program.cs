@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using P2Pulse.Collectors;
 using P2Pulse.Core.Models;
@@ -31,10 +32,16 @@ builder.Services.AddSingleton<IValidateOptions<P2PulseOptions>, P2PulseOptionsVa
 // P2PulsePoller разрешает коллектор по имени биржи, поэтому новый коллектор
 // не требует изменений в Program.cs или Worker.
 var options = builder.Configuration.Get<P2PulseOptions>() ?? new P2PulseOptions();
-builder.Services.AddP2PulseInfrastructure(options);
+var postgresConnectionString = builder.Configuration.GetConnectionString("Postgres");
+builder.Services.AddP2PulseInfrastructure(options, postgresConnectionString);
 builder.Services.AddP2PCollectors();
 builder.Services.AddSingleton<IPollingJitter, RandomPollingJitter>();
 builder.Services.AddSingleton<P2PulsePoller>();
+
+if (options.Output.EnablePostgres)
+{
+    builder.Services.AddHostedService<PostgresInitializationService>();
+}
 
 if (runOnce)
 {

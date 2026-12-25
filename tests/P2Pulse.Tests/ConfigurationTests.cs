@@ -13,13 +13,16 @@ public sealed class ConfigurationTests
             .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), optional: false)
             .Build();
         var options = Assert.IsType<P2PulseOptions>(configuration.Get<P2PulseOptions>());
+        Assert.Equal(
+            "Host=localhost;Port=5432;Database=p2pulse;Username=p2pulse;Password=p2pulse",
+            configuration.GetConnectionString("Postgres"));
 
         var exchange = Assert.Single(options.Exchanges);
         Assert.Equal("Bybit", exchange.Name);
         Assert.True(exchange.Enabled);
         Assert.Equal("https://api2.bybit.com", exchange.BaseUrl);
         Assert.Equal("/fiat/otc/item/online", exchange.Endpoint);
-        Assert.Equal(60, exchange.PollingIntervalSeconds);
+        Assert.Equal(10, exchange.PollingIntervalSeconds);
 
         string[] requiredHeaders =
         [
@@ -42,17 +45,28 @@ public sealed class ConfigurationTests
                 $"Default appsettings.json is missing the '{headerName}' header.");
         }
 
-        var target = Assert.Single(options.Targets);
-        Assert.Equal("Bybit", target.Exchange);
-        Assert.Equal("USDT", target.TokenId);
-        Assert.Equal("RUB", target.CurrencyId);
-        Assert.Equal(P2PSide.Buy, target.Side);
-        Assert.Equal("0", ((int)target.Side).ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Equal(10, target.PageSize);
+        Assert.Equal(2, options.Targets.Count);
+        var buyTarget = options.Targets[0];
+        Assert.Equal("Bybit", buyTarget.Exchange);
+        Assert.Equal("USDT", buyTarget.TokenId);
+        Assert.Equal("VND", buyTarget.CurrencyId);
+        Assert.Equal(P2PSide.Buy, buyTarget.Side);
+        Assert.Equal("0", ((int)buyTarget.Side).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(10, buyTarget.PageSize);
+
+        var sellTarget = options.Targets[1];
+        Assert.Equal("Bybit", sellTarget.Exchange);
+        Assert.Equal("USDT", sellTarget.TokenId);
+        Assert.Equal("VND", sellTarget.CurrencyId);
+        Assert.Equal(P2PSide.Sell, sellTarget.Side);
+        Assert.Equal("1", ((int)sellTarget.Side).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(10, sellTarget.PageSize);
 
         Assert.Equal("output", options.Output.Directory);
-        Assert.Equal(OutputMode.LatestOnly, options.Output.Mode);
+        Assert.Equal(OutputMode.Timestamped, options.Output.Mode);
         Assert.Equal("latest.json", options.Output.LatestFileName);
+        Assert.True(options.Output.EnableJsonFile);
+        Assert.True(options.Output.EnablePostgres);
 
         var validation = new P2PulseOptionsValidator().Validate(null, options);
         Assert.True(validation.Succeeded, validation.FailureMessage);
@@ -66,7 +80,7 @@ public sealed class ConfigurationTests
         {
             Exchange = "Bybit",
             TokenId = "USDT",
-            CurrencyId = "RUB",
+            CurrencyId = "VND",
             Side = P2PSide.Sell,
             PageSize = 10,
         });
@@ -85,7 +99,7 @@ public sealed class ConfigurationTests
         {
             Exchange = "Bybit",
             TokenId = "USDT",
-            CurrencyId = "RUB",
+            CurrencyId = "VND",
             Side = P2PSide.Sell,
             PageSize = 10,
         });
@@ -93,6 +107,23 @@ public sealed class ConfigurationTests
         var result = new P2PulseOptionsValidator().Validate(null, options);
 
         Assert.True(result.Succeeded, result.FailureMessage);
+    }
+
+    [Fact]
+    public void NoOutputSinks_FailsValidation()
+    {
+        var options = CreateValidOptions(
+            OutputMode.Timestamped,
+            enableJsonFile: false,
+            enablePostgres: false);
+
+        var result = new P2PulseOptionsValidator().Validate(null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(
+            "At least one of Output.EnableJsonFile and Output.EnablePostgres",
+            result.FailureMessage ?? string.Empty,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -129,7 +160,9 @@ public sealed class ConfigurationTests
 
     private static P2PulseOptions CreateValidOptions(
         OutputMode mode,
-        int pollingIntervalSeconds = 60)
+        int pollingIntervalSeconds = 10,
+        bool enableJsonFile = true,
+        bool enablePostgres = false)
     {
         return new P2PulseOptions
         {
@@ -150,7 +183,7 @@ public sealed class ConfigurationTests
                 {
                     Exchange = "Bybit",
                     TokenId = "USDT",
-                    CurrencyId = "RUB",
+                    CurrencyId = "VND",
                     Side = P2PSide.Buy,
                     PageSize = 10,
                 },
@@ -160,6 +193,8 @@ public sealed class ConfigurationTests
                 Directory = "output",
                 Mode = mode,
                 LatestFileName = "latest.json",
+                EnableJsonFile = enableJsonFile,
+                EnablePostgres = enablePostgres,
             },
         };
     }

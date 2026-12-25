@@ -204,6 +204,7 @@ public sealed class BybitP2PCollector(
         return new P2POrder
         {
             Id = ad.Id,
+            MerchantId = (ad.UserId ?? string.Empty).Trim(),
             MerchantName = ad.NickName,
             Price = ad.Price,
             AvailableQuantity = ad.LastQuantity,

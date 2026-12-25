@@ -20,6 +20,7 @@ public sealed class BybitP2PCollectorTests
             "items": [
               {
                 "id": "2125554446552862720",
+                "userId": "290118",
                 "nickName": "Bhagya",
                 "price": "1.120",
                 "lastQuantity": "19176.6632",
@@ -31,6 +32,7 @@ public sealed class BybitP2PCollectorTests
               },
               {
                 "id": "2132530313975414784",
+                "userId": "290119",
                 "nickName": "CHECK_THE_TERMS",
                 "price": 1.115,
                 "lastQuantity": 20000,
@@ -58,7 +60,7 @@ public sealed class BybitP2PCollectorTests
         {
             Exchange = "Bybit",
             TokenId = " usdt ",
-            CurrencyId = "rub",
+            CurrencyId = "vnd",
             Side = P2PSide.Sell,
             PageSize = 25,
         };
@@ -79,7 +81,7 @@ public sealed class BybitP2PCollectorTests
         Assert.Equal(10, root.EnumerateObject().ToArray().Length);
         Assert.Equal(string.Empty, root.GetProperty("userId").GetString());
         Assert.Equal("USDT", root.GetProperty("tokenId").GetString());
-        Assert.Equal("RUB", root.GetProperty("currencyId").GetString());
+        Assert.Equal("VND", root.GetProperty("currencyId").GetString());
         Assert.Equal(JsonValueKind.Array, root.GetProperty("payment").ValueKind);
         Assert.Equal(0, root.GetProperty("payment").GetArrayLength());
         Assert.Equal("1", root.GetProperty("side").GetString());
@@ -91,6 +93,7 @@ public sealed class BybitP2PCollectorTests
 
         var first = result.Orders[0];
         Assert.Equal("2125554446552862720", first.Id);
+        Assert.Equal("290118", first.MerchantId);
         Assert.Equal("Bhagya", first.MerchantName);
         Assert.Equal(1.120m, first.Price);
         Assert.Equal(19176.6632m, first.AvailableQuantity);
@@ -102,6 +105,7 @@ public sealed class BybitP2PCollectorTests
 
         var second = result.Orders[1];
         Assert.Equal("2132530313975414784", second.Id);
+        Assert.Equal("290119", second.MerchantId);
         Assert.Equal(1.115m, second.Price);
         Assert.Equal(20000m, second.AvailableQuantity);
         Assert.Equal(new[] { "118", "14" }, second.PaymentMethodIds);
@@ -202,7 +206,7 @@ public sealed class BybitP2PCollectorTests
         {
             Exchange = "Bybit",
             TokenId = "USDT",
-            CurrencyId = "RUB",
+            CurrencyId = "VND",
             Side = P2PSide.Buy,
             PageSize = 10,
         };

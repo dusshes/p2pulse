@@ -38,6 +38,7 @@ public sealed class JsonFileOrderSinkTests
             Assert.Equal(2, orders.GetArrayLength());
             var firstOrder = orders[0];
             Assert.Equal("order-1", firstOrder.GetProperty("id").GetString());
+            Assert.Equal("merchant-1", firstOrder.GetProperty("merchantId").GetString());
             Assert.Equal("Alice", firstOrder.GetProperty("merchantName").GetString());
             Assert.Equal(82.50m, firstOrder.GetProperty("price").GetDecimal());
             Assert.Equal(1000m, firstOrder.GetProperty("availableQuantity").GetDecimal());
@@ -128,6 +129,7 @@ public sealed class JsonFileOrderSinkTests
                 new P2POrder
                 {
                     Id = "order-1",
+                    MerchantId = "merchant-1",
                     MerchantName = "Alice",
                     Price = 82.50m,
                     AvailableQuantity = 1000m,
@@ -140,6 +142,7 @@ public sealed class JsonFileOrderSinkTests
                 new P2POrder
                 {
                     Id = "order-2",
+                    MerchantId = "merchant-2",
                     MerchantName = "Bob",
                     Price = 83.10m,
                     AvailableQuantity = 500m,

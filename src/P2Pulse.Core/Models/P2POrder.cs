@@ -8,6 +8,9 @@ public sealed record P2POrder
     /// <summary>Идентификатор объявления на бирже.</summary>
     public required string Id { get; init; }
 
+    /// <summary>Идентификатор мерчанта на бирже (Bybit: userId).</summary>
+    public required string MerchantId { get; init; }
+
     /// <summary>Никнейм мерчанта.</summary>
     public required string MerchantName { get; init; }
 

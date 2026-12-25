@@ -18,4 +18,10 @@ public sealed class OutputOptions
 
     /// <summary>Имя перезаписываемого файла в режиме <see cref="OutputMode.LatestOnly"/>.</summary>
     public string LatestFileName { get; init; } = "latest.json";
+
+    /// <summary>Включает сохранение снимков в JSON-файлы через JsonFileOrderSink.</summary>
+    public bool EnableJsonFile { get; init; } = true;
+
+    /// <summary>Включает сохранение ордеров в PostgreSQL через PostgresOrderSink.</summary>
+    public bool EnablePostgres { get; init; }
 }

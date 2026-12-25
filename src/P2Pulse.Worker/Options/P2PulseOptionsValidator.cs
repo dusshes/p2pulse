@@ -193,6 +193,12 @@ public sealed class P2PulseOptionsValidator : IValidateOptions<P2PulseOptions>
             errors.Add("Output.Directory is required.");
         }
 
+        if (!output.EnableJsonFile && !output.EnablePostgres)
+        {
+            errors.Add(
+                "At least one of Output.EnableJsonFile and Output.EnablePostgres must be true.");
+        }
+
         if (!Enum.IsDefined(output.Mode))
         {
             errors.Add("Output.Mode must be LatestOnly or Timestamped.");

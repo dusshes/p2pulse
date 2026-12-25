@@ -5,6 +5,8 @@ using P2Pulse.Core.Abstractions;
 using P2Pulse.Core.Http;
 using P2Pulse.Core.Models;
 using P2Pulse.Infrastructure;
+using P2Pulse.Infrastructure.Output;
+using P2Pulse.Infrastructure.Postgres;
 
 namespace P2Pulse.Tests;
 
@@ -86,6 +88,66 @@ public sealed class InfrastructureRegistrationTests
 
         Assert.IsType<NoProxyProvider>(proxyProvider);
         Assert.Null(await proxyProvider.GetProxyAsync("Bybit"));
-        Assert.NotNull(orderSink);
+        Assert.IsType<JsonFileOrderSink>(orderSink);
+    }
+
+    [Fact]
+    public void AddP2PulseInfrastructure_WithBothFlags_RegistersCompositeSink()
+    {
+        var options = CreateSinkOptions(enableJsonFile: true, enablePostgres: true);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddP2PulseInfrastructure(options, "Host=localhost;Port=5432;Database=p2pulse;Username=p2pulse;Password=p2pulse;Timeout=2");
+        using var provider = services.BuildServiceProvider();
+
+        var sink = Assert.IsType<CompositeOrderSink>(provider.GetRequiredService<IOrderSink>());
+
+        Assert.Equal(2, sink.Count);
+        Assert.NotNull(provider.GetRequiredService<JsonFileOrderSink>());
+        Assert.NotNull(provider.GetRequiredService<PostgresOrderSink>());
+        Assert.NotNull(provider.GetRequiredService<PostgresSchemaInitializer>());
+    }
+
+    [Fact]
+    public void AddP2PulseInfrastructure_WithJsonDisabled_RegistersOnlyPostgresSink()
+    {
+        var options = CreateSinkOptions(enableJsonFile: false, enablePostgres: true);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddP2PulseInfrastructure(options, "Host=localhost;Port=5432;Database=p2pulse;Username=p2pulse;Password=p2pulse;Timeout=2");
+        using var provider = services.BuildServiceProvider();
+
+        var sink = provider.GetRequiredService<IOrderSink>();
+
+        Assert.IsType<PostgresOrderSink>(sink);
+        Assert.Null(provider.GetService<JsonFileOrderSink>());
+    }
+
+    [Fact]
+    public void AddP2PulseInfrastructure_PostgresWithoutConnectionString_Throws()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var options = CreateSinkOptions(enableJsonFile: true, enablePostgres: true);
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => services.AddP2PulseInfrastructure(options));
+
+        Assert.Contains("ConnectionStrings:Postgres", exception.Message, StringComparison.Ordinal);
+    }
+
+    private static P2PulseOptions CreateSinkOptions(bool enableJsonFile, bool enablePostgres)
+    {
+        return new P2PulseOptions
+        {
+            Output = new OutputOptions
+            {
+                Directory = "output",
+                Mode = OutputMode.Timestamped,
+                LatestFileName = "latest.json",
+                EnableJsonFile = enableJsonFile,
+                EnablePostgres = enablePostgres,
+            },
+        };
     }
 }

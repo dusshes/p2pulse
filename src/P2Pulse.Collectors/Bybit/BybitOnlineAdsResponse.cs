@@ -28,6 +28,9 @@ internal sealed class BybitOnlineAd
     [JsonPropertyName("id")]
     public string? Id { get; init; }
 
+    [JsonPropertyName("userId")]
+    public string? UserId { get; init; }
+
     [JsonPropertyName("nickName")]
     public string? NickName { get; init; }
 

@@ -48,7 +48,7 @@ dotnet add tests/P2Pulse.Tests/P2Pulse.Tests.csproj `
 
 ## 3. Пакеты
 
-Worker-шаблон уже содержит `Microsoft.Extensions.Hosting`. Остальные runtime-пакеты — только официальные расширения Microsoft.Extensions:
+Worker-шаблон уже содержит `Microsoft.Extensions.Hosting`. Для существующих runtime-компонентов нужны официальные расширения Microsoft.Extensions, для PostgreSQL — Npgsql и Dapper:
 
 ```powershell
 dotnet add src/P2Pulse.Collectors/P2Pulse.Collectors.csproj `
@@ -57,6 +57,12 @@ dotnet add src/P2Pulse.Collectors/P2Pulse.Collectors.csproj `
   package Microsoft.Extensions.Logging.Abstractions --version 10.0.16
 dotnet add src/P2Pulse.Infrastructure/P2Pulse.Infrastructure.csproj `
   package Microsoft.Extensions.Http --version 10.0.16
+dotnet add src/P2Pulse.Infrastructure/P2Pulse.Infrastructure.csproj `
+  package Microsoft.Extensions.Logging.Abstractions --version 10.0.16
+dotnet add src/P2Pulse.Infrastructure/P2Pulse.Infrastructure.csproj `
+  package Npgsql --version 10.0.4
+dotnet add src/P2Pulse.Infrastructure/P2Pulse.Infrastructure.csproj `
+  package Dapper --version 2.1.100
 ```
 
 Версии `Microsoft.Extensions.*` в проекте выровнены по `10.0.16`. Если выбранный SDK создал в Worker другую версию `Microsoft.Extensions.Hosting`, выровняйте её с остальными или оставьте совместимую версию своего SDK.
@@ -66,16 +72,19 @@ dotnet add src/P2Pulse.Infrastructure/P2Pulse.Infrastructure.csproj `
 - `Directory.Build.props`: `LangVersion=14.0`, `Nullable=enable`, `ImplicitUsings=enable`, `TreatWarningsAsErrors=true`.
 - `global.json`: `10.0.100` с `rollForward=latestMajor`, чтобы решение собиралось и на более новом установленном SDK.
 - В `P2Pulse.Worker.csproj`: ссылки на проекты, копирование `appsettings*.json` в вывод и `RunWorkingDirectory=$(MSBuildProjectDirectory)/../..`, чтобы `dotnet run` из корня писал в `./output`.
+- В `P2Pulse.Infrastructure.csproj`: `Npgsql`, `Dapper`, `Microsoft.Extensions.Logging.Abstractions` и встроенный ресурс `Postgres/Sql/init.sql` для автоинициализации таблицы `active_orders`.
 - В тестовом проекте: ссылки на проекты, ссылка на `appsettings.json` как на копируемый в вывод файл и тестовые пакеты `Microsoft.NET.Test.Sdk`, `xunit`, `xunit.runner.visualstudio`.
+- В корне: `docker-compose.yml` с `postgres:17-alpine`; в `appsettings.json` добавлены `ConnectionStrings:Postgres`, `Output.EnableJsonFile` и `Output.EnablePostgres`.
 - Удалены файлы шаблонов `Class1.cs`, `Worker.cs`, `UnitTest1.cs`; их заменил код из `src/` и `tests/`.
 
 ## 5. Проверка
 
 ```powershell
+docker compose up -d postgres
 dotnet restore P2Pulse.slnx
 dotnet build P2Pulse.slnx --configuration Release
 dotnet test P2Pulse.slnx --configuration Release
 dotnet run --project src/P2Pulse.Worker --configuration Release -- --once
 ```
 
-Ожидаемый результат одного запуска — HTTP 200, файл `output/latest.json` и строка лога `Poll ... Bybit USDT/RUB ...` (на 25.12.2026 стакан RUB пустой, поэтому `orders=0, bestPrice=n/a`). Проверка непустого стакана описана в корневом `README.md`.
+Ожидаемый результат одного запуска — два ответа HTTP 200, два файла `output/bybit_usdt_vnd_<timestamp>.json` (`side`: `"0"` — Buy и `"1"` — Sell), строки `PostgreSQL snapshot ... inserted=10, updated=0, deactivated=0, elapsedMs=...` и двадцать строк в таблице `active_orders` (по 10 на сторону). Таблица и индексы создаются автоматически при старте. Текущая конфигурация использует `Timestamped`, потому что одновременно опрашиваются обе стороны стакана. Без Docker или PostgreSQL временно задайте `Output__EnablePostgres=false` — JSON-приёмник продолжит работать.
