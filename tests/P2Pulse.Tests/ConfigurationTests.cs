@@ -17,13 +17,6 @@ public sealed class ConfigurationTests
             "Host=localhost;Port=5433;Database=p2pulse;Username=p2pulse;Password=p2pulse",
             configuration.GetConnectionString("Postgres"));
 
-        var exchange = Assert.Single(options.Exchanges);
-        Assert.Equal("Bybit", exchange.Name);
-        Assert.True(exchange.Enabled);
-        Assert.Equal("https://api2.bybit.com", exchange.BaseUrl);
-        Assert.Equal("/fiat/otc/item/online", exchange.Endpoint);
-        Assert.Equal(10, exchange.PollingIntervalSeconds);
-
         string[] requiredHeaders =
         [
             "User-Agent",
@@ -38,29 +31,54 @@ public sealed class ConfigurationTests
             "Sec-Fetch-Mode",
             "Sec-Fetch-Site",
         ];
-        foreach (var headerName in requiredHeaders)
+
+        var expectedExchanges = new Dictionary<string, (string BaseUrl, string Endpoint, int Interval)>
         {
-            Assert.True(
-                exchange.DefaultHeaders.Keys.Any(key => string.Equals(key, headerName, StringComparison.OrdinalIgnoreCase)),
-                $"Default appsettings.json is missing the '{headerName}' header.");
+            ["Bybit"] = ("https://api2.bybit.com", "/fiat/otc/item/online", 30),
+            ["OKX"] = ("https://okx.com", "/v3/c2c/tradingOrders/books", 30),
+            ["HTX"] = ("https://htx.com", "/-/x/otc/v1/data/trade-market", 30),
+            ["MEXC"] = ("https://www.mexc.com", "/api/platform/p2p/api/market", 30),
+        };
+        Assert.Equal(expectedExchanges.Count, options.Exchanges.Count);
+
+        foreach (var (name, expected) in expectedExchanges)
+        {
+            var exchange = Assert.Single(options.Exchanges, item => item.Name == name);
+            Assert.True(exchange.Enabled);
+            Assert.Equal(expected.BaseUrl, exchange.BaseUrl);
+            Assert.Equal(expected.Endpoint, exchange.Endpoint);
+            Assert.Equal(expected.Interval, exchange.PollingIntervalSeconds);
+            Assert.NotEmpty(exchange.DefaultHeaders);
+            foreach (var headerName in requiredHeaders)
+            {
+                Assert.True(
+                    exchange.DefaultHeaders.Keys.Any(key =>
+                        string.Equals(key, headerName, StringComparison.OrdinalIgnoreCase)),
+                    $"{name} is missing the '{headerName}' header.");
+            }
+
+            var targets = options.Targets
+                .Where(target => target.Exchange == name)
+                .OrderBy(target => (int)target.Side)
+                .ToArray();
+            Assert.Equal(2, targets.Length);
+            Assert.Equal("USDT", targets[0].TokenId);
+            Assert.Equal("VND", targets[0].CurrencyId);
+            Assert.Equal(P2PSide.Buy, targets[0].Side);
+            Assert.Equal("0", ((int)targets[0].Side).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(20, targets[0].PageSize);
+            Assert.Equal("USDT", targets[1].TokenId);
+            Assert.Equal("VND", targets[1].CurrencyId);
+            Assert.Equal(P2PSide.Sell, targets[1].Side);
+            Assert.Equal("1", ((int)targets[1].Side).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(20, targets[1].PageSize);
         }
 
-        Assert.Equal(2, options.Targets.Count);
-        var buyTarget = options.Targets[0];
-        Assert.Equal("Bybit", buyTarget.Exchange);
-        Assert.Equal("USDT", buyTarget.TokenId);
-        Assert.Equal("VND", buyTarget.CurrencyId);
-        Assert.Equal(P2PSide.Buy, buyTarget.Side);
-        Assert.Equal("0", ((int)buyTarget.Side).ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Equal(10, buyTarget.PageSize);
-
-        var sellTarget = options.Targets[1];
-        Assert.Equal("Bybit", sellTarget.Exchange);
-        Assert.Equal("USDT", sellTarget.TokenId);
-        Assert.Equal("VND", sellTarget.CurrencyId);
-        Assert.Equal(P2PSide.Sell, sellTarget.Side);
-        Assert.Equal("1", ((int)sellTarget.Side).ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Equal(10, sellTarget.PageSize);
+        Assert.Equal(expectedExchanges.Count * 2, options.Targets.Count);
+        var mexc = Assert.Single(options.Exchanges, item => item.Name == "MEXC");
+        Assert.Equal("H5", mexc.DefaultHeaders["X-Client"]);
+        Assert.Equal("h5", mexc.DefaultHeaders["x-platform-type"]);
+        Assert.Equal("en-US", mexc.DefaultHeaders["language"]);
 
         Assert.Equal("output", options.Output.Directory);
         Assert.Equal(OutputMode.Timestamped, options.Output.Mode);
@@ -160,7 +178,7 @@ public sealed class ConfigurationTests
 
     private static P2PulseOptions CreateValidOptions(
         OutputMode mode,
-        int pollingIntervalSeconds = 10,
+        int pollingIntervalSeconds = 30,
         bool enableJsonFile = true,
         bool enablePostgres = false)
     {

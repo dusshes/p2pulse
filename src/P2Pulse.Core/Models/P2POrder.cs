@@ -34,4 +34,13 @@ public sealed record P2POrder
 
     /// <summary>Процент выполнения заказов в диапазоне 0–100 (Bybit: recentExecuteRate).</summary>
     public required decimal CompletionRate { get; init; }
+
+    /// <summary>Мерчант верифицирован (бизнес-аккаунт или подтверждённый статус).</summary>
+    public bool IsVerified { get; init; }
+
+    /// <summary>Мерчант находится в сети прямо сейчас.</summary>
+    public bool IsOnline { get; init; }
+
+    /// <summary>Среднее время отпуска крипты/закрытия сделки в минутах, если биржа его отдала.</summary>
+    public decimal? AvgReleaseTimeMinutes { get; init; }
 }

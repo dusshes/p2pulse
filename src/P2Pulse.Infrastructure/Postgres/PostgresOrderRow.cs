@@ -34,4 +34,13 @@ internal sealed class PostgresOrderRow
 
     [JsonPropertyName("completion_rate")]
     public required decimal CompletionRate { get; init; }
+
+    [JsonPropertyName("is_verified")]
+    public required bool IsVerified { get; init; }
+
+    [JsonPropertyName("is_online")]
+    public required bool IsOnline { get; init; }
+
+    [JsonPropertyName("avg_release_time_minutes")]
+    public required decimal? AvgReleaseTimeMinutes { get; init; }
 }

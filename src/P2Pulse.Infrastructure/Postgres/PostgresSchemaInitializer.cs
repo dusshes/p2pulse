@@ -38,7 +38,8 @@ public sealed class PostgresSchemaInitializer(
             await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
             _initialized = true;
-            logger.LogInformation("PostgreSQL schema initialized: table active_orders is ready.");
+            logger.LogInformation(
+                "PostgreSQL schema initialized: tables active_orders, payment_method_mappings and system_state are ready.");
         }
         finally
         {

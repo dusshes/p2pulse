@@ -49,6 +49,13 @@ public sealed class JsonFileOrderSinkTests
                 firstOrder.GetProperty("paymentMethodIds").EnumerateArray().Select(x => x.GetString() ?? string.Empty).ToArray());
             Assert.Equal(12, firstOrder.GetProperty("tradeCount").GetInt32());
             Assert.Equal(98.5m, firstOrder.GetProperty("completionRate").GetDecimal());
+            Assert.True(firstOrder.GetProperty("isVerified").GetBoolean());
+            Assert.True(firstOrder.GetProperty("isOnline").GetBoolean());
+            Assert.Equal(4.25m, firstOrder.GetProperty("avgReleaseTimeMinutes").GetDecimal());
+            var secondOrder = orders[1];
+            Assert.False(secondOrder.GetProperty("isVerified").GetBoolean());
+            Assert.False(secondOrder.GetProperty("isOnline").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, secondOrder.GetProperty("avgReleaseTimeMinutes").ValueKind);
         }
 
         var secondPath = await sink.SaveAsync(
@@ -171,6 +178,9 @@ public sealed class JsonFileOrderSinkTests
                     PaymentMethodIds = ["SBP"],
                     TradeCount = 12,
                     CompletionRate = 98.5m,
+                    IsVerified = true,
+                    IsOnline = true,
+                    AvgReleaseTimeMinutes = 4.25m,
                 },
                 new P2POrder
                 {

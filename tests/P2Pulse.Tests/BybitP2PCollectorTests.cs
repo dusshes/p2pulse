@@ -16,7 +16,7 @@ public sealed class BybitP2PCollectorTests
           "ret_code": 0,
           "ret_msg": "SUCCESS",
           "result": {
-            "count": 2,
+            "count": 3,
             "items": [
               {
                 "id": "2125554446552862720",
@@ -28,7 +28,10 @@ public sealed class BybitP2PCollectorTests
                 "maxAmount": "250.000",
                 "payments": ["65"],
                 "recentOrderNum": 15,
-                "recentExecuteRate": 100
+                "recentExecuteRate": 100,
+                "authStatus": 1,
+                "isOnline": true,
+                "avgReleaseTime": "12.5"
               },
               {
                 "id": "2132530313975414784",
@@ -40,7 +43,26 @@ public sealed class BybitP2PCollectorTests
                 "maxAmount": 20000.000,
                 "payments": ["118", "14"],
                 "recentOrderNum": "20",
-                "recentExecuteRate": "98.5"
+                "recentExecuteRate": "98.5",
+                "authStatus": "2",
+                "isBA": true,
+                "isOnline": false
+              },
+              {
+                "id": "2125554446552862721",
+                "userId": "290120",
+                "nickName": "Regular",
+                "price": 1.110,
+                "lastQuantity": 1000,
+                "minAmount": 10,
+                "maxAmount": 100,
+                "payments": ["14"],
+                "recentOrderNum": 5,
+                "recentExecuteRate": 95,
+                "authStatus": 2,
+                "isBA": false,
+                "isOnline": false,
+                "avgReleaseTime": 0
               }
             ]
           }
@@ -68,7 +90,7 @@ public sealed class BybitP2PCollectorTests
         var result = await collector.CollectAsync(exchange, target, CancellationToken.None);
 
         Assert.Equal(200, result.HttpStatusCode);
-        Assert.Equal(2, result.Orders.Count);
+        Assert.Equal(3, result.Orders.Count);
         Assert.Equal("P2Pulse:Bybit", factory.RequestedClientName);
         Assert.Equal(HttpMethod.Post, handler.Method);
         Assert.Equal(new Uri("https://api2.bybit.com/fiat/otc/item/online"), handler.RequestUri);
@@ -102,6 +124,9 @@ public sealed class BybitP2PCollectorTests
         Assert.Equal(new[] { "65" }, first.PaymentMethodIds);
         Assert.Equal(15, first.TradeCount);
         Assert.Equal(100m, first.CompletionRate);
+        Assert.True(first.IsVerified);
+        Assert.True(first.IsOnline);
+        Assert.Equal(12.5m, first.AvgReleaseTimeMinutes);
 
         var second = result.Orders[1];
         Assert.Equal("2132530313975414784", second.Id);
@@ -111,6 +136,15 @@ public sealed class BybitP2PCollectorTests
         Assert.Equal(new[] { "118", "14" }, second.PaymentMethodIds);
         Assert.Equal(20, second.TradeCount);
         Assert.Equal(98.5m, second.CompletionRate);
+        Assert.True(second.IsVerified);
+        Assert.False(second.IsOnline);
+        Assert.Null(second.AvgReleaseTimeMinutes);
+
+        var third = result.Orders[2];
+        Assert.Equal("2125554446552862721", third.Id);
+        Assert.False(third.IsVerified);
+        Assert.False(third.IsOnline);
+        Assert.Null(third.AvgReleaseTimeMinutes);
     }
 
     [Fact]

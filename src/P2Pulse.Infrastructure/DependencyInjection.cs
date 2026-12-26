@@ -6,6 +6,7 @@ using P2Pulse.Core.Abstractions;
 using P2Pulse.Core.Http;
 using P2Pulse.Core.Models;
 using P2Pulse.Infrastructure.Output;
+using P2Pulse.Infrastructure.Payments;
 using P2Pulse.Infrastructure.Postgres;
 
 namespace P2Pulse.Infrastructure;
@@ -45,6 +46,14 @@ public static class DependencyInjection
             services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
             services.AddSingleton<PostgresOrderSink>();
             services.AddSingleton<PostgresSchemaInitializer>();
+            services.AddSingleton<IPaymentMethodMappingStore, PostgresPaymentMethodMappingStore>();
+            services.AddSingleton<PostgresPaymentMethodNormalizer>();
+            services.AddSingleton<IPaymentMethodNormalizer>(serviceProvider =>
+                serviceProvider.GetRequiredService<PostgresPaymentMethodNormalizer>());
+        }
+        else
+        {
+            services.AddSingleton<IPaymentMethodNormalizer, PassthroughPaymentMethodNormalizer>();
         }
 
         services.AddSingleton<IOrderSink>(serviceProvider =>

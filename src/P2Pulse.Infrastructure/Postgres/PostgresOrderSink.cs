@@ -30,7 +30,10 @@ public sealed class PostgresOrderSink(
                 max_limit numeric,
                 payment_methods jsonb,
                 orders_count integer,
-                completion_rate numeric
+                completion_rate numeric,
+                is_verified boolean,
+                is_online boolean,
+                avg_release_time_minutes numeric
             )
         )
         INSERT INTO active_orders (
@@ -48,6 +51,9 @@ public sealed class PostgresOrderSink(
             payment_methods,
             orders_count,
             completion_rate,
+            is_verified,
+            is_online,
+            avg_release_time_minutes,
             is_active,
             first_seen_at,
             last_seen_at
@@ -67,6 +73,9 @@ public sealed class PostgresOrderSink(
             item.payment_methods,
             item.orders_count,
             item.completion_rate,
+            item.is_verified,
+            item.is_online,
+            item.avg_release_time_minutes,
             TRUE,
             NOW(),
             NOW()
@@ -84,6 +93,9 @@ public sealed class PostgresOrderSink(
             payment_methods = EXCLUDED.payment_methods,
             orders_count = EXCLUDED.orders_count,
             completion_rate = EXCLUDED.completion_rate,
+            is_verified = EXCLUDED.is_verified,
+            is_online = EXCLUDED.is_online,
+            avg_release_time_minutes = EXCLUDED.avg_release_time_minutes,
             is_active = TRUE,
             last_seen_at = NOW()
         RETURNING (xmax = 0) AS inserted;
@@ -139,6 +151,9 @@ public sealed class PostgresOrderSink(
                 PaymentMethods = order.PaymentMethodIds.ToArray(),
                 OrdersCount = order.TradeCount,
                 CompletionRate = order.CompletionRate,
+                IsVerified = order.IsVerified,
+                IsOnline = order.IsOnline,
+                AvgReleaseTimeMinutes = order.AvgReleaseTimeMinutes,
             })
             .ToArray();
         var ordersJson = JsonSerializer.Serialize(rows, SerializerOptions);

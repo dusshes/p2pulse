@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using P2Pulse.Collectors.Serialization;
 
 namespace P2Pulse.Collectors.Bybit;
 
@@ -60,4 +62,16 @@ internal sealed class BybitOnlineAd
     [JsonPropertyName("recentExecuteRate")]
     [JsonConverter(typeof(FlexibleDecimalJsonConverter))]
     public decimal RecentExecuteRate { get; init; }
+
+    [JsonPropertyName("authStatus")]
+    public JsonElement AuthStatus { get; init; }
+
+    [JsonPropertyName("isBA")]
+    public JsonElement IsBusinessAccount { get; init; }
+
+    [JsonPropertyName("isOnline")]
+    public JsonElement IsOnline { get; init; }
+
+    [JsonPropertyName("avgReleaseTime")]
+    public JsonElement AvgReleaseTime { get; init; }
 }

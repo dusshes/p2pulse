@@ -22,6 +22,7 @@ public sealed class P2PulsePoller
 
     private readonly P2PulseOptions _options;
     private readonly IOrderSink _sink;
+    private readonly IPaymentMethodNormalizer _paymentMethodNormalizer;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<P2PulsePoller> _logger;
     private readonly Dictionary<string, IP2PCollector> _collectors;
@@ -30,17 +31,20 @@ public sealed class P2PulsePoller
         IOptions<P2PulseOptions> options,
         IEnumerable<IP2PCollector> collectors,
         IOrderSink sink,
+        IPaymentMethodNormalizer paymentMethodNormalizer,
         TimeProvider timeProvider,
         ILogger<P2PulsePoller> logger)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(collectors);
         ArgumentNullException.ThrowIfNull(sink);
+        ArgumentNullException.ThrowIfNull(paymentMethodNormalizer);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
 
         _options = options.Value;
         _sink = sink;
+        _paymentMethodNormalizer = paymentMethodNormalizer;
         _timeProvider = timeProvider;
         _logger = logger;
         _collectors = new Dictionary<string, IP2PCollector>(StringComparer.OrdinalIgnoreCase);
@@ -114,6 +118,15 @@ public sealed class P2PulsePoller
             var result = await workItem.Collector
                 .CollectAsync(exchange, target, cancellationToken)
                 .ConfigureAwait(false);
+            var orders = new List<P2POrder>(result.Orders.Count);
+            foreach (var order in result.Orders)
+            {
+                var paymentMethods = await _paymentMethodNormalizer
+                    .NormalizeAsync(exchange.Name, order.PaymentMethodIds, cancellationToken)
+                    .ConfigureAwait(false);
+                orders.Add(order with { PaymentMethodIds = paymentMethods });
+            }
+
             var completedAt = _timeProvider.GetUtcNow();
 
             var snapshot = new OrderBookSnapshot
@@ -123,7 +136,7 @@ public sealed class P2PulsePoller
                 CurrencyId = target.CurrencyId,
                 Side = target.Side,
                 CollectedAt = completedAt,
-                Orders = result.Orders,
+                Orders = orders,
             };
 
             var savedPath = await _sink.SaveAsync(snapshot, cancellationToken).ConfigureAwait(false);

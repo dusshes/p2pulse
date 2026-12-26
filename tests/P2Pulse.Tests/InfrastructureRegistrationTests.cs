@@ -6,6 +6,7 @@ using P2Pulse.Core.Http;
 using P2Pulse.Core.Models;
 using P2Pulse.Infrastructure;
 using P2Pulse.Infrastructure.Output;
+using P2Pulse.Infrastructure.Payments;
 using P2Pulse.Infrastructure.Postgres;
 
 namespace P2Pulse.Tests;
@@ -89,6 +90,8 @@ public sealed class InfrastructureRegistrationTests
         Assert.IsType<NoProxyProvider>(proxyProvider);
         Assert.Null(await proxyProvider.GetProxyAsync("Bybit"));
         Assert.IsType<JsonFileOrderSink>(orderSink);
+        Assert.IsType<PassthroughPaymentMethodNormalizer>(
+            provider.GetRequiredService<IPaymentMethodNormalizer>());
     }
 
     [Fact]
@@ -106,6 +109,9 @@ public sealed class InfrastructureRegistrationTests
         Assert.NotNull(provider.GetRequiredService<JsonFileOrderSink>());
         Assert.NotNull(provider.GetRequiredService<PostgresOrderSink>());
         Assert.NotNull(provider.GetRequiredService<PostgresSchemaInitializer>());
+        Assert.NotNull(provider.GetRequiredService<IPaymentMethodMappingStore>());
+        Assert.IsType<PostgresPaymentMethodNormalizer>(
+            provider.GetRequiredService<IPaymentMethodNormalizer>());
     }
 
     [Fact]

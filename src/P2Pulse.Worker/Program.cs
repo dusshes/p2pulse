@@ -5,6 +5,7 @@ using P2Pulse.Core.Models;
 using P2Pulse.Infrastructure;
 using P2Pulse.Worker;
 using P2Pulse.Worker.Options;
+using P2Pulse.Worker.Payments;
 using P2Pulse.Worker.Scheduling;
 
 var runOnce = args.Any(static argument =>
@@ -41,6 +42,7 @@ builder.Services.AddSingleton<P2PulsePoller>();
 if (options.Output.EnablePostgres)
 {
     builder.Services.AddHostedService<PostgresInitializationService>();
+    builder.Services.AddHostedService<PaymentMethodSyncService>();
 }
 
 if (runOnce)

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using P2Pulse.Collectors.Serialization;
 using P2Pulse.Core.Abstractions;
 using P2Pulse.Core.Exceptions;
 using P2Pulse.Core.Http;
@@ -201,6 +202,7 @@ public sealed class BybitP2PCollector(
             throw new JsonException($"Completion rate must be between 0 and 100; got {ad.RecentExecuteRate}.");
         }
 
+        var avgReleaseTime = OptionalJson.TryGetDecimal(ad.AvgReleaseTime);
         return new P2POrder
         {
             Id = ad.Id,
@@ -213,6 +215,10 @@ public sealed class BybitP2PCollector(
             PaymentMethodIds = ad.Payments is null ? Array.Empty<string>() : ad.Payments.ToArray(),
             TradeCount = ad.RecentOrderNum,
             CompletionRate = ad.RecentExecuteRate,
+            IsVerified = OptionalJson.TryGetInt32(ad.AuthStatus) == 1
+                || OptionalJson.TryGetBool(ad.IsBusinessAccount) == true,
+            IsOnline = OptionalJson.TryGetBool(ad.IsOnline) == true,
+            AvgReleaseTimeMinutes = avgReleaseTime is > 0m ? avgReleaseTime.Value : null,
         };
     }
 
